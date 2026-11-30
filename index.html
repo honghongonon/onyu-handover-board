@@ -166,6 +166,9 @@ body{background:linear-gradient(var(--top),var(--bg) 260px) no-repeat,var(--bg)}
 .mebar{background:var(--acc);color:#fff;border-radius:22px;box-shadow:0 8px 18px -10px var(--sh)}
 .mebar>.k-OFF,.mebar>.k-WOFF{background:rgba(255,255,255,.28);color:#fff;border:0}
 .cdown{border-radius:16px}
+.cds{display:flex;gap:6px;flex:none}
+@media(max-width:480px){.bar{gap:8px}.logo{font-size:21px}.cdown{padding:3px 9px;min-height:38px}.cdown b{font-size:13.5px}.cdown .cl{font-size:10.5px}}
+@media(max-width:374px){.logo{display:none}}
 .tab{border:0;border-radius:999px}
 .tab[aria-pressed=true]{background:var(--acc);color:#fff}
 .row.on{border-radius:14px;margin:0 -8px;padding:6px 8px}
@@ -176,7 +179,7 @@ body{background:linear-gradient(var(--top),var(--bg) 260px) no-repeat,var(--bg)}
 <header class="top">
   <div class="bar">
     <div class="me"><span class="tog" id="tog" aria-hidden="true"><i></i></span><b class="logo">On Duty</b></div>
-    <button class="cdown" id="goNow" type="button" hidden><span class="cl" id="cdL"></span><b id="cdT"></b></button>
+    <div class="cds"><button class="cdown" id="goNow" type="button" hidden><span class="cl" id="cdL"></span><b id="cdT"></b></button><div class="cdown" id="hong"><span class="cl" id="hgL"></span><b id="hgT"></b></div></div>
   </div>
 </header>
 <main id="main">
@@ -308,12 +311,29 @@ function hero(){
   $('hero').innerHTML=h;
 }
 const START={D:7,E:15,N:23},END={D:15,E:23,N:7};
+/* 홍: 일근직. 평일 07:30–16:30, 토·일·공휴일 쉼 */
+const HONG={s:[7,30],e:[16,30]};
+const HOLI=['2026-12-25','2027-01-01','2027-02-16','2027-02-17','2027-02-18','2027-03-01'];
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dur=ms=>{let m=Math.max(0,Math.ceil(ms/60000));const d=Math.floor(m/1440);m-=d*1440;const hh=Math.floor(m/60),mm=m%60;return d?`${d}일 ${hh}시간`:hh?`${hh}시간 ${mm}분`:`${mm}분`};
+function hongBox(k){
+  for(let n=0;n<30;n++){
+    const d=new Date(k.getFullYear(),k.getMonth(),k.getDate()+n);
+    if(d.getDay()===0||d.getDay()===6||HOLI.includes(ymd(d)))continue;
+    const a=new Date(d.getFullYear(),d.getMonth(),d.getDate(),...HONG.s),b=new Date(d.getFullYear(),d.getMonth(),d.getDate(),...HONG.e);
+    if(k>=b)continue;
+    const work=k>=a;
+    $('hgL').textContent=work?'홍 퇴근까지':'홍 출근까지';$('hgT').textContent=dur((work?b:a)-k);
+    $('hong').style.setProperty('--c',work?'var(--tb)':'var(--off)');return;
+  }
+}
 let nowI=-1,nowS='';
 function nowBox(){
   const k=kst(),h=k.getHours();
   let i=idxOf(k.getMonth()+1,k.getDate()),s=h>=7&&h<15?'D':h>=15&&h<23?'E':'N';
   const ti=i;
   if(h<7)i-=1;
+  hongBox(k);
   const box=$('now'),me=$('mine');
   if(k.getFullYear()!==2026||ti<0){box.hidden=true;me.hidden=true;nowI=-1;return}
   nowI=i;nowS=s;
@@ -327,7 +347,6 @@ function nowBox(){
   me.hidden=false;
   const W=['D','E','N'];
   const st=(j,c)=>{const x=days[j];return new Date(2026,x.m-1,x.d,START[c],0,0)};
-  const dur=ms=>{let m=Math.max(0,Math.ceil(ms/60000));const d=Math.floor(m/1440);m-=d*1440;const hh=Math.floor(m/60),mm=m%60;return d?`${d}일 ${hh}시간 ${mm}분`:hh?`${hh}시간 ${mm}분`:`${mm}분`};
   let cur=-1,curS='',nxt=-1;
   for(let j=Math.max(0,ti-1);j<days.length;j++){const c=cat(days[j].c[ME]);if(!W.includes(c))continue;const a=st(j,c),b=new Date(a.getTime()+8*3600000);
     if(a<=k&&k<b){cur=j;curS=c;continue}
@@ -335,10 +354,10 @@ function nowBox(){
   const myNow=cur>=0;
   const cd=$('goNow');cd.hidden=false;
   let lab,txt,cc;
-  if(myNow){const b=new Date(st(cur,curS).getTime()+8*3600000);lab='퇴근까지';txt=dur(b-k);cc=curS}
+  if(myNow){const b=new Date(st(cur,curS).getTime()+8*3600000);lab='온 퇴근까지';txt=dur(b-k);cc=curS}
   else if(nxt>=0){const ns=cat(days[nxt].c[ME]),a=st(nxt,ns),dep=new Date(a.getTime()-3600000);cc=ns;
-    if(k<dep){lab=`${SN[ns]} 출발까지`;txt=dur(dep-k)}else{lab=`${SN[ns]} 시작까지`;txt=dur(a-k)}}
-  else{lab='남은 근무';txt='없음';cc=''}
+    if(k<dep){lab=`온 ${SN[ns]} 출발까지`;txt=dur(dep-k)}else{lab=`온 ${SN[ns]} 시작까지`;txt=dur(a-k)}}
+  else{lab='온 남은 근무';txt='없음';cc=''}
   $('cdL').textContent=lab;$('cdT').textContent=txt;cd.style.setProperty('--c',cc?`var(--${cc.toLowerCase()})`:'var(--off)');
   cd.dataset.go=myNow?cur:nxt>=0?nxt:ti;
   /* 오늘 상태, 다음 근무, 남은 오프·이달 남은 근무 */
